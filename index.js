@@ -4,7 +4,7 @@ const BOT_TOKEN = process.env.BOT_TOKEN;
 
 // ID канала, куда бот будет писать приветствие при входе нового участника
 // (Сейчас указан канал из вашей ссылки — замените, если нужно писать в другой)
-const WELCOME_CHANNEL_ID = process.env.WELCOME_CHANNEL_ID || "1534327950596505611";
+const WELCOME_CHANNEL_ID = process.env.WELCOME_CHANNEL_ID || "1534327950596505612";
 
 // Ссылка на сообщение, с которого нужно начать
 const START_MESSAGE_URL = "https://discord.com/channels/1534327948067344548/1534327950596505611/1534377256217215088";
