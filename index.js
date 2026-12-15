@@ -3,7 +3,7 @@ import { Client, GatewayIntentBits, Partials } from "discord.js";
 const BOT_TOKEN = process.env.BOT_TOKEN;
 
 // Канал для приветствий и сообщений о выходе
-const WELCOME_CHANNEL_ID = process.env.WELCOME_CHANNEL_ID || "1534327950596505611";
+const WELCOME_CHANNEL_ID = process.env.WELCOME_CHANNEL_ID || "1534327950596505612";
 const LEAVE_CHANNEL_ID = process.env.LEAVE_CHANNEL_ID || WELCOME_CHANNEL_ID;
 
 // Ссылка на стартовое сообщение
