@@ -6,13 +6,18 @@ const BOT_TOKEN = process.env.BOT_TOKEN;
 const WELCOME_CHANNEL_ID = process.env.WELCOME_CHANNEL_ID || "1534327950596505612";
 const LEAVE_CHANNEL_ID = process.env.LEAVE_CHANNEL_ID || WELCOME_CHANNEL_ID;
 
+// Каналы для отслеживания и отправки оповещений о стриме
+const STREAM_SOURCE_CHANNEL_ID = "1586004732516901054";
+const STREAM_NOTIFY_CHANNEL_ID = "1579646529667469312";
+
 // Ссылка на стартовое сообщение
 const START_MESSAGE_URL = "https://discord.com/channels/1534327948067344548/1534327950596505611/1534377256217215088";
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers // Обязательно для входа, выхода и подсчёта участников
+    GatewayIntentBits.GuildMembers, // Для входа, выхода и подсчёта участников
+    GatewayIntentBits.GuildMessages // Для отслеживания сообщений в канале стримов
   ],
   partials: [Partials.GuildMember] // Чтобы выход срабатывал даже для тех, кто не в кэше
 });
@@ -63,7 +68,6 @@ client.on("guildMemberRemove", async (member) => {
     console.error("Ошибка fetch участников:", err.message);
   }
 
-  // Считаем общее число живых участников на сервере (без учёта ботов)
   const botsCount = member.guild.members.cache.filter((m) => m.user.bot).size;
   const totalMembers = Math.max(
     member.guild.memberCount - botsCount,
@@ -84,6 +88,80 @@ client.on("guildMemberRemove", async (member) => {
     console.log(`🚪 Участник ${member.user?.tag} (${member.id}) вышел. Осталось: ${totalMembers}`);
   } catch (err) {
     console.error(`❌ Ошибка при отправке сообщения о выходе ${member.id}:`, err.message);
+  }
+});
+
+// =========================================================================
+// 3. ОПОВЕЩЕНИЕ О СТРИМЕ ИЗ КАНАЛА-ИСТОЧНИКА
+// =========================================================================
+client.on("messageCreate", async (message) => {
+  // Проверяем нужный канал и исключаем сообщения самого этого бота
+  if (message.channelId !== STREAM_SOURCE_CHANNEL_ID) return;
+  if (message.author.id === client.user.id) return;
+
+  const payload = {
+    flags: 32768,
+    components: [
+      {
+        id: 1,
+        type: 17,
+        accent_color: null,
+        spoiler: false,
+        components: [
+          {
+            type: 9,
+            components: [
+              {
+                type: 10,
+                content: "## @here *Начался стрим*"
+              }
+            ],
+            accessory: {
+              type: 2,
+              style: 5,
+              label: "Смотреть",
+              url: "https://www.youtube.com/@skabrezlost/live",
+              emoji: {
+                id: "1337560025820041342",
+                name: "youtube",
+                animated: false
+              }
+            }
+          },
+          {
+            type: 14,
+            spacing: 2
+          },
+          {
+            type: 10,
+            content: "-# © Пост под протекторатом <:skabr:1579642831423668244> [Филиала Скабрезлости](https://discord.gg/zZA3SAzrP7)."
+          }
+        ]
+      }
+    ]
+  };
+
+  try {
+    const response = await fetch(
+      `https://discord.com{STREAM_NOTIFY_CHANNEL_ID}/messages`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bot ${BOT_TOKEN}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`HTTP ${response.status}: ${errorText}`);
+    }
+
+    console.log(`📺 Отправлено оповещение о стриме в канал ${STREAM_NOTIFY_CHANNEL_ID}`);
+  } catch (err) {
+    console.error("❌ Ошибка при отправке оповещения о стриме:", err.message);
   }
 });
 
