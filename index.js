@@ -134,7 +134,7 @@ client.on("messageCreate", async (message) => {
           },
           {
             type: 10,
-            content: "-# © Пост под протекторатом <:skabr:1579642831423668244> [Филиала Скабрезлости](https://discord.gg/zZA3SAzrP7)."
+            content: "-# © Пост под протекторатом <:skabr:1579642831423668244> [Филиала Скабрезлости](https://discord.gg/zZA3SAzrP7)"
           }
         ]
       }
