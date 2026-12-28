@@ -120,7 +120,7 @@ client.on("messageCreate", async (message) => {
               type: 2,
               style: 5,
               label: "Смотреть",
-              url: "https://youtube.com",
+              url: "https://www.youtube.com/@skabrezlost/live",
               emoji: {
                 id: "1337560025820041342",
                 name: "youtube",
