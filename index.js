@@ -17,7 +17,8 @@ const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMembers, // Для входа, выхода и подсчёта участников
-    GatewayIntentBits.GuildMessages // Для отслеживания сообщений в канале стримов
+    GatewayIntentBits.GuildMessages, // Для отслеживания сообщений в канале стримов
+    GatewayIntentBits.MessageContent // Обязательно для чтения заголовка и картинки из Streamcord
   ],
   partials: [Partials.GuildMember] // Чтобы выход срабатывал даже для тех, кто не в кэше
 });
@@ -92,12 +93,80 @@ client.on("guildMemberRemove", async (member) => {
 });
 
 // =========================================================================
-// 3. ОПОВЕЩЕНИЕ О СТРИМЕ ИЗ КАНАЛА-ИСТОЧНИКА
+// 3. ОПОВЕЩЕНИЕ О СТРИМЕ ИЗ КАНАЛА-ИСТОЧНИКА (STREAMCORD)
 // =========================================================================
 client.on("messageCreate", async (message) => {
-  // Проверяем нужный канал и исключаем сообщения самого этого бота
   if (message.channelId !== STREAM_SOURCE_CHANNEL_ID) return;
   if (message.author.id === client.user.id) return;
+
+  // Берём эмбед из сообщения Streamcord
+  const embed = message.embeds[0];
+
+  // Вытаскиваем название стрима (синий заголовок в Streamcord)
+  const streamTitle = embed?.title || embed?.description || message.content || "";
+
+  // Вытаскиваем картинку (превью стрима или миниатюру)
+  const streamImage =
+    embed?.image?.url ||
+    embed?.thumbnail?.url ||
+    message.attachments.first()?.url ||
+    null;
+
+  // Если есть название — добавляем его с новой строки под заголовком
+  const mainText = streamTitle
+    ? `## @here *Начался стрим*\n${streamTitle}`
+    : `## @here *Начался стрим*`;
+
+  // Собираем внутренние блоки контейнера
+  const containerComponents = [];
+
+  // 1. Если картинка найдена — ставим Media Gallery (type: 12) ВЫШЕ заголовка
+  if (streamImage) {
+    containerComponents.push({
+      type: 12,
+      items: [
+        {
+          media: {
+            url: streamImage
+          }
+        }
+      ]
+    });
+  }
+
+  // 2. Блок с заголовком, названием стрима и кнопкой «Смотреть»
+  containerComponents.push({
+    type: 9,
+    components: [
+      {
+        type: 10,
+        content: mainText
+      }
+    ],
+    accessory: {
+      type: 2,
+      style: 5,
+      label: "Смотреть",
+      url: "https://www.youtube.com/@skabrezlost/live",
+      emoji: {
+        id: "1337560025820041342",
+        name: "youtube",
+        animated: false
+      }
+    }
+  });
+
+  // 3. Разделитель и подвал
+  containerComponents.push(
+    {
+      type: 14,
+      spacing: 2
+    },
+    {
+      type: 10,
+      content: "-# © Пост под протекторатом <:skabr:1579642831423668244> [Филиала Скабрезлости](https://discord.gg/zZA3SAzrP7)"
+    }
+  );
 
   const payload = {
     flags: 32768,
@@ -107,36 +176,7 @@ client.on("messageCreate", async (message) => {
         type: 17,
         accent_color: null,
         spoiler: false,
-        components: [
-          {
-            type: 9,
-            components: [
-              {
-                type: 10,
-                content: "## @here *Начался стрим*"
-              }
-            ],
-            accessory: {
-              type: 2,
-              style: 5,
-              label: "Смотреть",
-              url: "https://www.youtube.com/@skabrezlost/live",
-              emoji: {
-                id: "1337560025820041342",
-                name: "youtube",
-                animated: false
-              }
-            }
-          },
-          {
-            type: 14,
-            spacing: 2
-          },
-          {
-            type: 10,
-            content: "-# © Пост под протекторатом <:skabr:1579642831423668244> [Филиала Скабрезлости](https://discord.gg)"
-          }
-        ]
+        components: containerComponents
       }
     ]
   };
@@ -146,7 +186,7 @@ client.on("messageCreate", async (message) => {
       body: payload
     });
 
-    console.log(`📺 Отправлено оповещение о стриме в канал ${STREAM_NOTIFY_CHANNEL_ID}`);
+    console.log(`📺 Отправлено оповещение о стриме: "${streamTitle}"`);
   } catch (err) {
     console.error("❌ Ошибка при отправке оповещения о стриме:", err);
   }
