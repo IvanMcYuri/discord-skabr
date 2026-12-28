@@ -11,7 +11,7 @@ const STREAM_SOURCE_CHANNEL_ID = "1586004732516901054";
 const STREAM_NOTIFY_CHANNEL_ID = "1579646529667469312";
 
 // Ссылка на стартовое сообщение
-const START_MESSAGE_URL = "https://discord.com/channels/1534327948067344548/1534327950596505611/1534377256217215088";
+const START_MESSAGE_URL = "https://discord.com";
 
 const client = new Client({
   intents: [
@@ -120,7 +120,7 @@ client.on("messageCreate", async (message) => {
               type: 2,
               style: 5,
               label: "Смотреть",
-              url: "https://www.youtube.com/@skabrezlost/live",
+              url: "https://youtube.com",
               emoji: {
                 id: "1337560025820041342",
                 name: "youtube",
@@ -134,7 +134,7 @@ client.on("messageCreate", async (message) => {
           },
           {
             type: 10,
-            content: "-# © Пост под протекторатом <:skabr:1579642831423668244> [Филиала Скабрезлости](https://discord.gg/zZA3SAzrP7)"
+            content: "-# © Пост под протекторатом <:skabr:1579642831423668244> [Филиала Скабрезлости](https://discord.gg)"
           }
         ]
       }
@@ -142,24 +142,13 @@ client.on("messageCreate", async (message) => {
   };
 
   try {
-    const apiBase = "https://discord.com";
-    const response = await fetch(`${apiBase}${STREAM_NOTIFY_CHANNEL_ID}/messages`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bot ${BOT_TOKEN}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(payload)
+    await client.rest.post(`/channels/${STREAM_NOTIFY_CHANNEL_ID}/messages`, {
+      body: payload
     });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`HTTP ${response.status}: ${errorText}`);
-    }
 
     console.log(`📺 Отправлено оповещение о стриме в канал ${STREAM_NOTIFY_CHANNEL_ID}`);
   } catch (err) {
-    console.error("❌ Ошибка при отправке оповещения о стриме:", err.message, err.cause || "");
+    console.error("❌ Ошибка при отправке оповещения о стриме:", err);
   }
 });
 
