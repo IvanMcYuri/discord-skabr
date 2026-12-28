@@ -102,11 +102,19 @@ client.on("messageCreate", async (message) => {
   // Берём эмбед из сообщения Streamcord
   const embed = message.embeds[0];
 
-  // Вытаскиваем название стрима (синий заголовок в Streamcord)
+  // Вытаскиваем название стрима
   const streamTitle = embed?.title || embed?.description || message.content || "";
 
-  // Вытаскиваем картинку (превью стрима или миниатюру)
+  // Пытаемся достать ID видео YouTube из ссылки, чтобы получить обложку 16:9 HD без чёрных полос
+  const videoUrl = embed?.url || "";
+  const ytMatch = videoUrl.match(/(?:v=|youtu\.be\/|live\/)([a-zA-Z0-9_-]{11})/);
+  const hdYouTubeThumbnail = ytMatch
+    ? `https://ytimg.com{ytMatch[1]}/maxresdefault.jpg`
+    : null;
+
+  // Берём HD-превью YouTube 16:9, а если его нет — стандартную картинку из сообщения
   const streamImage =
+    hdYouTubeThumbnail ||
     embed?.image?.url ||
     embed?.thumbnail?.url ||
     message.attachments.first()?.url ||
