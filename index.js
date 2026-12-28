@@ -142,17 +142,15 @@ client.on("messageCreate", async (message) => {
   };
 
   try {
-    const response = await fetch(
-      `https://discord.com{STREAM_NOTIFY_CHANNEL_ID}/messages`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bot ${BOT_TOKEN}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(payload)
-      }
-    );
+    const url = "https://discord.com" + STREAM_NOTIFY_CHANNEL_ID + "/messages";
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bot ${BOT_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
 
     if (!response.ok) {
       const errorText = await response.text();
