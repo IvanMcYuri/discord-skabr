@@ -142,8 +142,8 @@ client.on("messageCreate", async (message) => {
   };
 
   try {
-    const url = "https://discord.com" + STREAM_NOTIFY_CHANNEL_ID + "/messages";
-    const response = await fetch(url, {
+    const apiBase = "https://discord.com";
+    const response = await fetch(`${apiBase}${STREAM_NOTIFY_CHANNEL_ID}/messages`, {
       method: "POST",
       headers: {
         Authorization: `Bot ${BOT_TOKEN}`,
@@ -159,7 +159,7 @@ client.on("messageCreate", async (message) => {
 
     console.log(`📺 Отправлено оповещение о стриме в канал ${STREAM_NOTIFY_CHANNEL_ID}`);
   } catch (err) {
-    console.error("❌ Ошибка при отправке оповещения о стриме:", err.message);
+    console.error("❌ Ошибка при отправке оповещения о стриме:", err.message, err.cause || "");
   }
 });
 
