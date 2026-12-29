@@ -11,7 +11,7 @@ const STREAM_SOURCE_CHANNEL_ID = "1586004732516901054";
 const STREAM_NOTIFY_CHANNEL_ID = "1579646529667469312";
 
 // Ссылка на стартовое сообщение
-const START_MESSAGE_URL = "https://discord.com";
+const START_MESSAGE_URL = "https://discord.com/channels/1534327948067344548/1534327950596505611/1534377256217215088";
 
 const client = new Client({
   intents: [
