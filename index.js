@@ -1,4 +1,11 @@
-import { Client, GatewayIntentBits, Partials } from "discord.js";
+import {
+  Client,
+  GatewayIntentBits,
+  Partials,
+  REST,
+  Routes,
+  SlashCommandBuilder
+} from "discord.js";
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 
@@ -9,6 +16,11 @@ const LEAVE_CHANNEL_ID = process.env.LEAVE_CHANNEL_ID || WELCOME_CHANNEL_ID;
 // Каналы для отслеживания и отправки оповещений о стриме
 const STREAM_SOURCE_CHANNEL_ID = "1586004732516901054";
 const STREAM_NOTIFY_CHANNEL_ID = "1579646529667469312";
+
+// Настройки анонимных реквестов и Make.com
+const REQUESTS_CHANNEL_ID = process.env.REQUESTS_CHANNEL_ID || "1588089016396554331";
+const MAKE_NEW_REQUEST_WEBHOOK = process.env.MAKE_NEW_REQUEST_WEBHOOK || "УКАЖИ_URL_ВЕБХУКА_MAKE_1";
+const MAKE_MOD_ACTION_WEBHOOK = process.env.MAKE_MOD_ACTION_WEBHOOK || "УКАЖИ_URL_ВЕБХУКА_MAKE_2";
 
 // Ссылка на стартовое сообщение
 const START_MESSAGE_URL = "https://discord.com/channels/1534327948067344548/1534327950596505611/1534377256217215088";
@@ -23,13 +35,44 @@ const client = new Client({
   partials: [Partials.GuildMember] // Чтобы выход срабатывал даже для тех, кто не в кэше
 });
 
+// Регистрация slash-команды /anonim
+const commands = [
+  new SlashCommandBuilder()
+    .setName("anonim")
+    .setDescription("Отправить анонимный пост на модерацию")
+    .addAttachmentOption((option) =>
+      option
+        .setName("media")
+        .setDescription("Картинка, GIF или видео")
+        .setRequired(false)
+    )
+    .addStringOption((option) =>
+      option
+        .setName("text")
+        .setDescription("Текст или ссылка на медиа (необязательно)")
+        .setRequired(false)
+    )
+    .addBooleanOption((option) =>
+      option
+        .setName("spoiler")
+        .setDescription("Скрыть медиа под спойлер?")
+        .setRequired(false)
+    )
+    .toJSON()
+];
+
 client.once("clientReady", async () => {
   console.log(`✅ Бот discord-skabr запущен как ${client.user.tag}`);
+
+  const rest = new REST({ version: "10" }).setToken(BOT_TOKEN);
   for (const guild of client.guilds.cache.values()) {
     try {
+      await rest.put(Routes.applicationGuildCommands(client.user.id, guild.id), {
+        body: commands
+      });
       await guild.members.fetch();
     } catch (err) {
-      console.error(`⚠️ Ошибка кэширования участников для ${guild.name}:`, err.message);
+      console.error(`⚠️ Ошибка инициализации для ${guild.name}:`, err.message);
     }
   }
 });
@@ -108,7 +151,7 @@ client.on("messageCreate", async (message) => {
   const videoUrl = embed?.url || "";
   const ytMatch = videoUrl.match(/(?:v=|youtu\.be\/|live\/)([a-zA-Z0-9_-]{11})/);
   const hdYouTubeThumbnail = ytMatch
-    ? ["https://ytimg.com", ytMatch[1], "maxresdefault.jpg"].join("/")
+    ? ["https://i.ytimg.com/vi", ytMatch[1], "maxresdefault.jpg"].join("/")
     : null;
 
   const streamImage =
@@ -200,6 +243,101 @@ client.on("messageCreate", async (message) => {
     console.log(`📺 Отправлено оповещение о стриме: "${streamTitle}"`);
   } catch (err) {
     console.error("❌ Ошибка при отправке оповещения о стриме:", err);
+  }
+});
+
+// =========================================================================
+// 4. КОМАНДА /ANONIM И МОДЕРАЦИЯ (КНОПКИ + ВЫБОР ТЕГОВ)
+// =========================================================================
+client.on("interactionCreate", async (interaction) => {
+  // --- Обработка команды /anonim ---
+  if (interaction.isChatInputCommand() && interaction.commandName === "anonim") {
+    const attachment = interaction.options.getAttachment("media");
+    const text = interaction.options.getString("text") || "";
+    const spoiler = interaction.options.getBoolean("spoiler") || false;
+
+    if (!attachment && !text.trim()) {
+      return interaction.reply({
+        content: "Нужно прикрепить медиафайл или написать текст.",
+        ephemeral: true
+      });
+    }
+
+    await interaction.deferReply({ ephemeral: true });
+
+    try {
+      const requestsChannel =
+        interaction.guild.channels.cache.get(REQUESTS_CHANNEL_ID) ||
+        (await interaction.guild.channels.fetch(REQUESTS_CHANNEL_ID));
+
+      if (!requestsChannel || !requestsChannel.isTextBased()) {
+        throw new Error("Канал реквестов не найден");
+      }
+
+      // Пересылаем файл в канал реквестов, чтобы получить постоянный attachment URL
+      let forwardedMessage = null;
+      if (attachment) {
+        const fileName =
+          spoiler && !attachment.name.startsWith("SPOILER_")
+            ? `SPOILER_${attachment.name}`
+            : attachment.name;
+
+        forwardedMessage = await requestsChannel.send({
+          files: [{ attachment: attachment.url, name: fileName }]
+        });
+      }
+
+      // Отправляем данные в Make.com (Сценарий 1)
+      const response = await fetch(MAKE_NEW_REQUEST_WEBHOOK, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source_channel_id: interaction.channelId,
+          requests_channel_id: REQUESTS_CHANNEL_ID,
+          forwarded_message_id: forwardedMessage ? forwardedMessage.id : null,
+          media_url: forwardedMessage?.attachments.first()?.url || null,
+          text: text,
+          spoiler: spoiler
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Make webhook вернул статус ${response.status}`);
+      }
+
+      await interaction.editReply({
+        content: "✅ Анонимный пост отправлен на проверку модераторам."
+      });
+    } catch (err) {
+      console.error("❌ Ошибка в /anonim:", err);
+      await interaction.editReply({
+        content: "❌ Не удалось отправить пост. Попробуй позже."
+      });
+    }
+    return;
+  }
+
+  // --- Обработка кнопок и выпадающего меню тегов (Сценарий 2 в Make) ---
+  if (interaction.isButton() || interaction.isStringSelectMenu()) {
+    if (!interaction.customId.startsWith("anon_")) return;
+
+    await interaction.deferUpdate();
+
+    try {
+      await fetch(MAKE_MOD_ACTION_WEBHOOK, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          custom_id: interaction.customId,
+          values: interaction.isStringSelectMenu() ? interaction.values : [],
+          message_id: interaction.message.id,
+          channel_id: interaction.channelId,
+          moderator_id: interaction.user.id
+        })
+      });
+    } catch (err) {
+      console.error("❌ Ошибка отправки действия модератора в Make:", err);
+    }
   }
 });
 
