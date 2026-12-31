@@ -236,13 +236,22 @@ client.on("messageCreate", async (message) => {
   };
 
   try {
-    await client.rest.post(`/channels/${STREAM_NOTIFY_CHANNEL_ID}/messages`, {
+    // 1. Отправляем сообщение в новостной канал и сохраняем ответ (в нём есть ID созданного сообщения)
+    const sentMessage = await client.rest.post(`/channels/${STREAM_NOTIFY_CHANNEL_ID}/messages`, {
       body: payload
     });
 
     console.log(`📺 Отправлено оповещение о стриме: "${streamTitle}"`);
+
+    // 2. Публикуем (кросспостим) отправленное сообщение в подписанные каналы
+    if (sentMessage?.id) {
+      await client.rest.post(
+        `/channels/${STREAM_NOTIFY_CHANNEL_ID}/messages/${sentMessage.id}/crosspost`
+      );
+      console.log(`📢 Оповещение о стриме (${sentMessage.id}) опубликовано для подписчиков`);
+    }
   } catch (err) {
-    console.error("❌ Ошибка при отправке оповещения о стриме:", err);
+    console.error("❌ Ошибка при отправке или публикации оповещения о стриме:", err);
   }
 });
 
